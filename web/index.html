@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tournament Bracket</title>
+<style>
+:root{--bg:#eef3f0;--panel:#fff;--ink:#14261d;--mute:#5b6f64;--line:#c9d6ce;--acc:#1b7a4b;--gold:#b8860b;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a14;--panel:#17261d;--ink:#e6f0ea;--mute:#9bb3a6;--line:#2c4436;--acc:#5fcf94;--gold:#e6b93c;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header,main{max-width:1200px;margin:auto;padding:0 24px}
+header{padding-top:26px}
+h1{margin:0;font:700 28px Georgia,serif}
+h2{font:700 17px Georgia,serif;margin:0 0 10px}
+header p{margin:4px 0 14px;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+textarea,input,select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit}
+textarea{min-height:140px;font-family:Consolas,monospace}
+button{padding:7px 12px;border:1px solid var(--acc);background:var(--acc);color:#fff;border-radius:6px;font:600 13px inherit;cursor:pointer}
+button.g{background:none;color:var(--acc)}
+button:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.scroll{overflow:auto;padding:12px 4px}
+.m{display:flex;align-items:center;margin:6px 0}
+.k{display:flex;flex-direction:column;border-right:2px solid var(--line);padding-right:16px;margin-right:0}
+.k>*{position:relative}
+.k>*::after{content:"";position:absolute;right:-16px;top:50%;width:16px;border-top:2px solid var(--line)}
+.c{padding-left:16px;position:relative}
+.c::before{content:"";position:absolute;left:0;top:50%;width:16px;border-top:2px solid var(--line)}
+.t,.mb{min-width:170px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--panel);margin:5px 0;display:flex;flex-direction:column;gap:3px;position:relative}
+.t small,.mb small{color:var(--mute)}
+.t.empty{border-style:dashed}
+.t.empty span{display:flex;gap:6px;margin-top:3px}
+.x{position:absolute;top:4px;right:4px;padding:0 6px;background:none;color:var(--bad);border-color:transparent;font-size:16px}
+.mb{border-color:var(--acc);min-width:190px}
+.mb button{margin-top:3px;text-align:left}
+.w{color:var(--acc)}
+.champ{border:2px solid var(--gold);border-radius:8px;padding:12px 16px;margin-bottom:12px;font:700 20px Georgia,serif}
+pre{white-space:pre-wrap;margin:0;font:13px/1.5 Consolas,monospace;color:var(--mute)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:20px;width:min(380px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog label{display:block;margin:8px 0;font-size:13px;color:var(--mute)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:6px;color:#fff;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tournament Bracket</h1>
+  <p>A binary tree in C++: leaves are teams, internal nodes are matches, the root is the final.</p>
+</header>
+<main>
+  <div id="setup" class="panel" hidden>
+    <h2>Create a tournament</h2>
+    <p style="margin-top:0;color:var(--mute)">One team per line as <b>name, rating</b>. Any number of 2 or more teams works; uneven numbers give some teams a bye.</p>
+    <textarea id="teams" placeholder="Falcons, 86&#10;Warriors, 78&#10;Panthers, 91&#10;Lions, 83"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="build">Build bracket</button>
+      <button class="g" id="empty">Start with an empty final instead</button>
+    </div>
+  </div>
+
+  <div id="board" hidden>
+    <div id="champ"></div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Bracket</h2><button class="g" id="reset">Reset tournament</button></div>
+      <div class="scroll" id="tree"></div>
+    </div>
+    <div class="cols">
+      <div class="panel"><h2>Status</h2><pre id="info"></pre></div>
+      <div class="panel">
+        <h2>Team journey</h2>
+        <div class="row"><select id="jt" style="flex:1"></select><button id="jb">Show</button></div>
+        <h2 style="margin-top:16px">First possible meeting</h2>
+        <div class="row"><select id="ma" style="flex:1"></select><select id="mb2" style="flex:1"></select><button id="mbtn">Show</button></div>
+        <pre id="out" style="margin-top:12px"></pre>
+      </div>
+    </div>
+  </div>
+</main>
+
+<dialog id="dlg"><form id="f" method="dialog">
+  <h2>Place a team</h2>
+  <label>Team name<input id="tn" required maxlength="30"></label>
+  <label>Rating (positive number)<input id="tr" type="number" min="1" required></label>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="g" id="tc">Cancel</button><button>Place team</button></div>
+</form></dialog>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);let tree=null,slot=0;
+const api=async(p,b)=>(await fetch(p,b?{method:'POST',body:new URLSearchParams(b)}:{})).json();
+function toast(m,ok){const t=$('#toast');t.textContent=m;t.style.background=ok?'#1b7a4b':'#b3261e';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
+async function act(p,b){const r=await api(p,b);toast(r.message,r.ok);await load();return r}
+const teams=n=>!n?[]:n.type==='team'?(n.name?[n.name]:[]):[...teams(n.left),...teams(n.right)];
+const maxId=n=>n.type==='team'?n.id:Math.max(n.id,maxId(n.left),maxId(n.right));
+const comp=n=>n.type==='team'?n.name:n.winner;
+
+function R(n){
+  if(n.type==='team')return `<div class="t ${n.name?'':'empty'}">`+(n.name
+    ?`<b>${n.name}</b><small>rating ${n.rating}${n.bye?' · bye':''}</small><button class="x" title="Withdraw" onclick="wd('${n.name}')">×</button>`
+    :`<small>Empty slot #${n.id}</small><span><button onclick="place(${n.id})">Add team</button><button class="g" onclick="split(${n.id})">Split</button></span>`)+`</div>`;
+  const a=comp(n.left),b=comp(n.right);
+  return `<div class="m"><div class="k">${R(n.left)}${R(n.right)}</div><div class="c"><div class="mb"><small>${n.round} · match ${n.id}</small>`
+   +(n.winner?`<b class="w">Winner: ${n.winner}</b>`:a&&b?`<small>Pick the winner</small><button class="g" onclick="win(${n.id},'${a}')">${a}</button><button class="g" onclick="win(${n.id},'${b}')">${b}</button>`:`<small>Waiting for earlier matches</small>`)
+   +`</div></div></div>`;
+}
+async function load(){
+  const s=await api('/api/state');tree=s.tree;
+  $('#setup').hidden=!!tree;$('#board').hidden=!tree;
+  if(!tree)return;
+  $('#tree').innerHTML=R(tree);
+  $('#champ').innerHTML=tree.type==='match'&&tree.winner?`<div class="champ">🏆 Champion: ${tree.winner}</div>`:'';
+  $('#info').textContent=[s.ready,'',s.measures,'',s.fixtures,'',s.levels].join('\n');
+  const o=teams(tree).map(t=>`<option>${t}</option>`).join('');
+  ['#jt','#ma','#mb2'].forEach(i=>{const v=$(i).value;$(i).innerHTML=o;if(v)$(i).value=v});
+  if($('#mb2').options.length>1&&$('#ma').value===$('#mb2').value)$('#mb2').selectedIndex=1;
+}
+const place=id=>{slot=id;$('#f').reset();$('#dlg').showModal()};
+$('#tc').onclick=()=>$('#dlg').close();
+$('#f').onsubmit=async()=>{await act('/api/team',{id:slot,name:$('#tn').value.trim(),rating:$('#tr').value})};
+const split=id=>{const m=maxId(tree);act('/api/split',{id,left:m+1,right:m+2})};
+const win=(id,winner)=>act('/api/result',{id,winner});
+const wd=name=>{if(confirm(`Withdraw ${name}? The opponent advances with a bye.`))act('/api/withdraw',{name})};
+$('#reset').onclick=()=>{if(confirm('Delete the whole tournament?'))act('/api/reset',{})};
+$('#empty').onclick=()=>act('/api/create',{id:1});
+const show=async(p,b)=>{$('#out').textContent=(await api(p,b)).message};
+$('#jb').onclick=()=>show('/api/journey',{name:$('#jt').value});
+$('#mbtn').onclick=()=>show('/api/meeting',{a:$('#ma').value,b:$('#mb2').value});
+
+$('#build').onclick=async()=>{
+  const ts=$('#teams').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const [n,r]=l.split(',').map(x=>x.trim());return{n,r:+r}});
+  if(ts.length<2||ts.some(t=>!/^[A-Za-z0-9 _-]{1,30}$/.test(t.n||'')||!(t.r>0)||!Number.isInteger(t.r)))
+    return toast('Enter at least 2 lines like "Falcons, 86" (name: letters/digits only, rating: whole number above 0).',false);
+  if(new Set(ts.map(t=>t.n)).size<ts.length)return toast('Team names must be different.',false);
+  const call=async(p,b)=>{const r=await api(p,b);if(!r.ok){toast(r.message,false);throw 0}};
+  const go=async(id,l)=>{
+    if(l.length===1)return call('/api/team',{id,name:l[0].n,rating:l[0].r});
+    await call('/api/split',{id,left:2*id,right:2*id+1});
+    const h=Math.ceil(l.length/2);await go(2*id,l.slice(0,h));await go(2*id+1,l.slice(h));
+  };
+  try{await call('/api/create',{id:1});await go(1,ts);toast('Bracket built.',true)}catch(e){}
+  load();
+};
+load();
+</script>
+</body>
+</html>
