@@ -5,8 +5,8 @@
 #include <memory>
 #include <functional>
 #include <vector>
-#define main tournament_demo_main   // your original main() stays in the file but is never used
-#include "tournament.h"             // YOUR original code, unchanged
+#define main tournament_demo_main   
+#include "tournament.h"             
 #undef main
 using namespace std;
 
